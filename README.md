@@ -74,8 +74,8 @@ AWS command line or the AWS console: store your keys in SSM Parameter Store, cre
 security group limited to your IP address, and launch Amazon Linux 2023 with `deploy/ec2/user-data.sh`.
 The guide also covers HTTPS on your own domain, updates, backup, troubleshooting, cost and teardown.
 New to AWS? Follow [deploy/ec2/FIRST_TIME_DEMO_GUIDE.md](deploy/ec2/FIRST_TIME_DEMO_GUIDE.md), browser only.
-To add ADEF to an EC2 instance that already serves other apps through Caddy (HTTPS on an sslip.io
-name, no Docker), see [docs/deploy-aws-ec2.md](docs/deploy-aws-ec2.md).
+To deploy on the `buildwithai-datacrew` instance entirely from the AWS console (Elastic IP, Caddy
+with HTTPS on an sslip.io name, no Docker), see [docs/deploy-aws-ec2.md](docs/deploy-aws-ec2.md).
 
 ### Source databases
 

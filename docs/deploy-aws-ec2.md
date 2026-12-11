@@ -36,7 +36,9 @@ ADEF is a single Python process that serves both the console and the API. It lis
 > **The access token is not optional here.** ADEF only insists on `ADEF_API_TOKEN` when it listens
 > on a public interface. Behind Caddy it listens on `127.0.0.1`, so it would start without one, and
 > the console and API would then be open to anyone who has the URL. Step 7 sets the token, and
-> step 8 checks it. Don't skip either.
+> step 8 checks it. Don't skip either. If you later want reviewers to open the link without a
+> token, turn it off on purpose, for a limited time, as described in
+> [Sharing with reviewers without a token](#sharing-with-reviewers-without-a-token).
 
 ---
 
@@ -480,6 +482,81 @@ You can now close the terminal tab.
 
 ---
 
+## Sharing with reviewers without a token
+
+Everyone who opens the link is asked for the access token once per browser. To let reviewers open
+the link directly, with no prompt, turn the token off. The console has no way to take the token
+from the link itself, so turning it off is the only way to remove the prompt.
+
+> **Know what this opens up.** Without the token, anyone who has the link can use the whole
+> console, and the link doesn't stay private. Every HTTPS certificate is published in public
+> certificate logs that automated scanners watch, so expect strangers to find the address within
+> days. They could:
+> - **Spend your model credits**, by starting runs with any API key saved in the console or in
+>   `/opt/adef/.env`.
+> - **Change the setup**: settings, agent bindings, integrations, and other people's runs.
+>
+> The demo data is synthetic, so nothing confidential is exposed. Model spending is the real risk.
+> Keep the token off only for the review period, and take the precautions below.
+
+### Before you turn it off
+
+- **Cap model spending.** If you added an Anthropic key, set a monthly spend limit in the Anthropic
+  Console (**Settings → Limits**). Do the same with any other provider whose key you added.
+  Simpler still, run the review on the offline **Demo Simulator** by removing the key lines from
+  `/opt/adef/.env` and the keys in **Providers & API keys**. The console then labels every stage
+  as simulated.
+- **Optional, if reviewers are on known networks: limit who can reach the site.** In the security
+  group (step 3), edit the **HTTPS** rule and change **Source** from Anywhere to a reviewer's
+  address, written as `x.x.x.x/32`. Reviewers can find their address at
+  https://checkip.amazonaws.com. Add one HTTPS rule per reviewer, including one for yourself
+  (**My IP**). Leave the **HTTP** rule open to Anywhere, so Caddy can keep renewing the certificate.
+
+### Turn the token off
+
+Open a terminal (step 4), then:
+
+```bash
+sudo -i
+```
+
+Paste this block. It comments out the token line (so you can turn it back on with the same value),
+restarts ADEF, and checks the result:
+
+```bash
+sed -i 's/^ADEF_API_TOKEN=/#ADEF_API_TOKEN=/' /opt/adef/.env
+systemctl restart adef && sleep 10
+curl -s -o /dev/null -w "without token: %{http_code} (expect 200 = open to reviewers)\n" http://127.0.0.1:8200/api/settings
+```
+
+The last line should show **200**. Reload the page in your browser: there's no prompt. Reviewers can
+now open the link directly.
+
+While the token is off, the step 8 check for **401** shows **200**, which is expected.
+
+### Turn the token back on after the review
+
+Paste this block. It restores the same token, so browsers that saved it before keep working:
+
+```bash
+sed -i 's/^#ADEF_API_TOKEN=/ADEF_API_TOKEN=/' /opt/adef/.env
+systemctl restart adef && sleep 10
+curl -s -o /dev/null -w "without token: %{http_code} (expect 401 = protected again)\n" http://127.0.0.1:8200/api/settings
+```
+
+The last line should show **401**. If the token was ever shared beyond the reviewers, create a new
+one instead: delete the commented line with `sed -i '/^#ADEF_API_TOKEN=/d' /opt/adef/.env`, then
+paste the last three lines of step 7 and run `systemctl restart adef`.
+
+Also restore what you changed for the review: set the **HTTPS** rule's source back to Anywhere if
+you limited it, and add the model keys back if you removed them.
+
+**Docker setup:** this section applies only to the setup in this guide. The Docker setup (see
+[Already running in Docker](#already-running-in-docker-the-short-way)) refuses to start without a
+token, so the token can't be turned off there.
+
+---
+
 ## Stopping and starting between demos
 
 To stop paying for the instance between demos, open **EC2 → Instances**, select
@@ -558,7 +635,7 @@ systemctl status caddy --no-pager; journalctl -u caddy -n 50 --no-pager
 | Caddy won't start: `address already in use` | Something else is on port 80 or 443, often the Docker setup's Caddy. Run `docker ps`, and if it shows `caddy`, use [Already running in Docker](#already-running-in-docker-the-short-way) instead. |
 | Service fails with `ModuleNotFoundError` or a syntax error | The Python environment was made with Python older than 3.11. Run `rm -rf /opt/adef/.venv`, finish step 6, then repeat step 7. |
 | Service fails with `Permission denied` | Something tried to write outside `/var/lib/adef`. Check that `ADEF_HOME=/var/lib/adef` is in the unit file (step 8), then `systemctl daemon-reload && systemctl restart adef`. |
-| The console never asks for a token | `ADEF_API_TOKEN` is missing from `/opt/adef/.env`. Fix it now, because the console is open to anyone: repeat step 7, then `systemctl restart adef`. |
+| The console never asks for a token | If you turned it off for a review, that's expected (see [Sharing with reviewers without a token](#sharing-with-reviewers-without-a-token)). Otherwise `ADEF_API_TOKEN` is missing from `/opt/adef/.env`. Fix it now, because the console is open to anyone: repeat step 7, then `systemctl restart adef`. |
 | The console rejects the token | Copy it again with `grep ADEF_API_TOKEN /opt/adef/.env`. In the browser, clearing site data for the URL makes the console ask again. |
 | Agents show "simulated" | No key for that provider, or the key failed. Check **Providers & API keys → Test**, or the key line in `/opt/adef/.env`, then `systemctl restart adef`. |
 

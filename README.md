@@ -76,6 +76,8 @@ The guide also covers HTTPS on your own domain, updates, backup, troubleshooting
 New to AWS? Follow [deploy/ec2/FIRST_TIME_DEMO_GUIDE.md](deploy/ec2/FIRST_TIME_DEMO_GUIDE.md), browser only.
 To deploy on the `buildwithai-datacrew` instance entirely from the AWS console (Elastic IP, Caddy
 with HTTPS on an sslip.io name, no Docker), see [docs/deploy-aws-ec2.md](docs/deploy-aws-ec2.md).
+To add [SemanticLift](https://github.com/CloudKatasani/SemanticLift) to the same instance, behind the same
+Caddy, see [docs/deploy-aws-ec2-semanticlift.md](docs/deploy-aws-ec2-semanticlift.md).
 
 ### Source databases
 

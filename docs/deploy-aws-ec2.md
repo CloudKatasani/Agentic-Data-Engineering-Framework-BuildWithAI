@@ -414,9 +414,10 @@ You should see a line starting with `{"ok":true`, then **401**, then **200**.
 ## 9. Put Caddy in front with HTTPS
 
 This block reads the instance's current public address and builds the hostname from it
-(`buildwithai-datacrew.13-61-11-253.sslip.io`, or the Elastic IP from step 2). It then writes the
-Caddy site, checks the file, and starts or reloads Caddy only if the check passes. Paste the whole
-block:
+(`buildwithai-datacrew.13-61-11-253.sslip.io`, or the Elastic IP from step 2). Each app on the
+instance gets its own Caddy site file in `/etc/caddy/sites/`, and the main Caddy file only loads
+those files. The block writes ADEF's site file, checks the configuration, and starts or reloads
+Caddy only if the check passes. Paste the whole block:
 
 ```bash
 T=$(curl -s -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')
@@ -424,9 +425,10 @@ IP=$(curl -s -H "X-aws-ec2-metadata-token: $T" http://169.254.169.254/latest/met
 HOST="buildwithai-datacrew.${IP//./-}.sslip.io"
 echo "Public IP: $IP  ->  https://$HOST"
 CF=/etc/caddy/Caddyfile
+mkdir -p /etc/caddy/sites
 [ -s "$CF" ] && cp "$CF" "$CF.bak-$(date +%Y%m%d-%H%M%S)"
-cat > "$CF" <<EOF
-# DataCrew- BuildWithAI (ADEF). Rewritten by docs/deploy-aws-ec2.md step 9.
+cat > /etc/caddy/sites/adef.caddy <<EOF
+# DataCrew- BuildWithAI (ADEF). Written by docs/deploy-aws-ec2.md step 9.
 $HOST {
     encode gzip
     reverse_proxy 127.0.0.1:8200
@@ -436,19 +438,21 @@ $HOST {
     }
 }
 EOF
+echo 'import /etc/caddy/sites/*.caddy' > "$CF"
 if caddy validate --config "$CF" --adapter caddyfile >/dev/null; then
   systemctl reload-or-restart caddy && echo "== CADDY RUNNING. Open: https://$HOST"
 else
-  echo "!! Caddyfile check failed; Caddy was not changed. Details:"; caddy validate --config "$CF" --adapter caddyfile
+  echo "!! Caddy check failed; Caddy was not reloaded. Details:"; caddy validate --config "$CF" --adapter caddyfile
 fi
 ```
 
 The last line should be **`== CADDY RUNNING. Open: https://buildwithai-datacrew....sslip.io`**.
 Copy that address.
 
-This step writes the whole Caddy file, because ADEF is the only site on this instance. Any earlier
-version is kept as `/etc/caddy/Caddyfile.bak-<date>`. If you later add another app to this instance,
-add its site block below this one rather than pasting step 9 again.
+This step rewrites only ADEF's own site file, so other apps' site files in `/etc/caddy/sites/` are
+kept. Any earlier main Caddy file is kept as `/etc/caddy/Caddyfile.bak-<date>`. To add another app,
+give it its own file in `/etc/caddy/sites/`. For example,
+[deploy-aws-ec2-semanticlift.md](deploy-aws-ec2-semanticlift.md) adds SemanticLift this way.
 
 Caddy gets a Let's Encrypt certificate for the hostname by itself, within about a minute. Check:
 
@@ -511,6 +515,7 @@ from the link itself, so turning it off is the only way to remove the prompt.
   address, written as `x.x.x.x/32`. Reviewers can find their address at
   https://checkip.amazonaws.com. Add one HTTPS rule per reviewer, including one for yourself
   (**My IP**). Leave the **HTTP** rule open to Anywhere, so Caddy can keep renewing the certificate.
+  The security group applies to every app on the instance, SemanticLift included.
 
 ### Turn the token off
 
@@ -565,7 +570,9 @@ when you start the instance again.
 
 - **With an Elastic IP (step 2):** the address and URL stay the same. Nothing else to do.
 - **Without one:** the instance gets a new public address. Open a terminal (step 4), run `sudo -i`,
-  then paste step 9 again. Use the new URL it prints.
+  then paste step 9 again. Use the new URL it prints. If SemanticLift is also on this instance,
+  paste its Caddy step as well
+  ([deploy-aws-ec2-semanticlift.md](deploy-aws-ec2-semanticlift.md), step 7).
 
 ---
 
@@ -661,3 +668,5 @@ To watch the logs live, run `journalctl -fu adef -u caddy`, and press **Ctrl+C**
 - **Other guides:** [deploy/ec2/FIRST_TIME_DEMO_GUIDE.md](../deploy/ec2/FIRST_TIME_DEMO_GUIDE.md)
   launches a new instance with Docker (browser only, plain HTTP on port 8000), and
   [deploy/ec2/README.md](../deploy/ec2/README.md) uses Docker with SSM Parameter Store.
+  [deploy-aws-ec2-semanticlift.md](deploy-aws-ec2-semanticlift.md) adds SemanticLift to this
+  instance, behind the same Caddy.
